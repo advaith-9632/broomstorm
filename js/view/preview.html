@@ -1,0 +1,24 @@
+<!doctype html><meta charset="utf-8"><title>view preview</title><link rel="stylesheet" href="../../css/ui.css"><base href="/">
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.js","three/addons/":"/vendor/three/addons/"}}</script>
+<canvas id="view"></canvas><div id="ui"></div>
+<script type="module">
+import { createView } from '/js/view/index.js';
+const q = new URLSearchParams(location.search);
+window.err=[]; addEventListener('error',e=>err.push(e.message)); addEventListener('unhandledrejection',e=>err.push(String(e.reason?.stack||e.reason)));
+const t0=performance.now();
+const view = window.view = await createView({ canvas: document.getElementById('view'), uiRoot: document.getElementById('ui'), quality: q.get('quality')||'high' });
+window.bootMs = performance.now()-t0; if(q.get('shot')) view.shot(q.get('shot'));
+window.go = (n=1,dt=1/60)=>{ for(let i=0;i<n;i++) view.render(dt); return JSON.stringify(view.stats()); };
+
+// a fake match: formation flight so the riders can be judged without the sim
+const ROLE=['chaser','chaser','chaser','keeper','beater','beater','seeker']; const v=(x,y,z)=>({x,y,z});
+const mk=()=>{ const st={t:0,clock:0,phase:'play',score:[30,20],teams:[q.get('home')||'emberfell',q.get('away')||'mosswood'],opts:{seed:3},humanId:null,snitchReleased:true,snitchIn:0,players:[],quaffle:{pos:v(0,20,0),prev:v(0,20,0),vel:v(0,0,0),holder:null},bludgers:[0,1].map(i=>({pos:v(0,20,0),prev:v(0,20,0),vel:v(20,0,0),target:null})),snitch:{pos:v(0,20,0),prev:v(0,20,0),vel:v(0,0,0),active:true},penalty:null,ui:{charge:0,lockId:null,aimHoop:1,prompt:null,snitchGrab:0,snitchSeen:true,passTargetId:1,role:'chaser'}};
+ for(let i=0;i<14;i++) st.players.push({id:i,team:i<7?0:1,role:ROLE[i%7],num:[7,11,4,1,9,3,21][i%7],name:'Rider '+i,human:false,pos:v(0,0,0),prev:v(0,0,0),vel:v(0,0,0),yaw:0,pitch:0,roll:0,speed:24,boost:.8,boosting:false,braking:false,anim:'fly',animT:0,stun:0,hasQuaffle:false}); return st; };
+window.st=mk(); window.F={speed:26,turn:0};
+window.sim=(dt=1/60)=>{ const s=st; s.t+=dt; s.players.forEach((p,i)=>{ p.speed=F.speed; p.yaw+=F.turn*dt; p.roll=F.turn*1.1+Math.sin(s.t*.8+i)*.12; p.pitch=Math.sin(s.t*.7+i)*.08; if(!p.o){p.o=[ (i%7)*-2.6+(i>6?3:0), 22+Math.sin(i*2)*1.2, (i-6.5)*3.2 ]; p.x=p.o[0]-20;p.z=p.o[2];} Object.assign(p.prev,p.pos); p.vel=v(Math.cos(p.yaw)*p.speed,Math.sin(p.pitch)*p.speed,Math.sin(p.yaw)*p.speed); p.x+=p.vel.x*dt*(F.move??.1); p.z+=p.vel.z*dt*(F.move??.1); p.pos.x=p.x;p.pos.z=p.z;p.pos.y=p.o[1]+Math.sin(s.t+i)*.3; p.animT+=dt; });
+ const c=s.players[0].pos; const set=(b,x,y,z)=>{Object.assign(b.prev,b.pos);b.pos=v(x,y,z);}; set(s.quaffle,c.x+4,c.y+1.2,c.z+1.6); set(s.bludgers[0],c.x+3,c.y+2.2,c.z-2.4); set(s.bludgers[1],c.x-2,c.y+3,c.z+5); set(s.snitch,c.x+2.4,c.y+1.9,c.z+.3); view.update(s,[],1,dt); };
+window.rider=(id=0,ang=0,dist=5,up=1.6,n=90)=>{ view.shotId=id;view.shotAngle=ang;view.shotDist=dist;view.shotUp=up; for(let i=0;i<n;i++) sim(); view.shot('rider'); return go(2); };
+if(q.get('riders')){ view.setMatch({state:st}); for(let i=0;i<60;i++) sim(); }
+let last=performance.now(); const loop=t=>{ const dt=Math.min(.05,(t-last)/1000); last=t; if(q.get('riders')) sim(dt); else view.update(null,[],1,dt); view.render(dt); requestAnimationFrame(loop); }; if(!q.get('still')) requestAnimationFrame(loop);
+window.ready=1;
+</script>
